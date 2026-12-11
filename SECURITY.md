@@ -1,8 +1,9 @@
 # Security Policy
 
-MADKICK is a fully client-side, static web page. It has no backend, no
-authentication, no data collection, and no secrets. It plays a bundled audio
-file and renders visuals locally in the browser. The practical security
+web-kick is a fully client-side, static web page. It has no backend, no
+authentication, no data collection, and no secrets. It synthesizes the audio
+and renders the visuals locally in the browser, and makes no third-party
+requests. The practical security
 surface is therefore small.
 
 ## Supported versions

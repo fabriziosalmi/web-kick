@@ -3,58 +3,84 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MadKick — Procedural VFX Audiovisual Experience</title>
-    <meta name="description" content="A mind-bending procedural VFX audiovisual experience driven by a 170 BPM kick drum with continuous modulation. Real-time frequency analysis meets generative art.">
-    <meta name="version" content="1.0.6">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#080809">
+    <meta name="color-scheme" content="dark">
+    <title>web-kick: a tekno kick synthesized in your browser</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-1%20-1%2011%2010%22%20shape-rendering%3D%22crispEdges%22%3E%3Crect%20x%3D%22-1%22%20y%3D%22-1%22%20width%3D%2211%22%20height%3D%2210%22%20fill%3D%22%23080809%22/%3E%3Cg%20fill%3D%22%23ff4d1a%22%3E%3Crect%20x%3D%220%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%228%22%20y%3D%220%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%221%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%223%22%20y%3D%221%22%20width%3D%223%22%20height%3D%221%22/%3E%3Crect%20x%3D%227%22%20y%3D%221%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%221%22%20y%3D%222%22%20width%3D%227%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%223%22%20width%3D%222%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%223%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%227%22%20y%3D%223%22%20width%3D%222%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%224%22%20width%3D%229%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%224%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%226%22%20y%3D%225%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%221%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%227%22%20y%3D%226%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%220%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%222%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%226%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22/%3E%3Crect%20x%3D%228%22%20y%3D%227%22%20width%3D%221%22%20height%3D%221%22/%3E%3C/g%3E%3C/svg%3E">
+    <meta name="description" content="A 170 BPM tekno kick, synthesized live in your browser and drawn as a vibrating plate. No samples, no plugins.">
+    <meta name="version" content="2.0.0">
+    <link rel="preload" href="fonts/jetbrainsmono-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="fonts/fonts.css">
     <link rel="stylesheet" href="styles.css">
-    <link href="fonts/fonts.css" rel="stylesheet">
+    <link rel="modulepreload" href="app.js">
 </head>
 
 <body>
-    <!-- VFX Canvas Layers -->
-    <canvas id="vfxCanvas"></canvas>
-    <canvas id="glitchCanvas"></canvas>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="invader" viewBox="0 0 9 8"><rect x="0" y="0" width="1" height="1"/><rect x="4" y="0" width="1" height="1"/><rect x="8" y="0" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="3" y="1" width="3" height="1"/><rect x="7" y="1" width="1" height="1"/><rect x="1" y="2" width="7" height="1"/><rect x="0" y="3" width="2" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="7" y="3" width="2" height="1"/><rect x="0" y="4" width="9" height="1"/><rect x="2" y="5" width="1" height="1"/><rect x="4" y="5" width="1" height="1"/><rect x="6" y="5" width="1" height="1"/><rect x="1" y="6" width="1" height="1"/><rect x="7" y="6" width="1" height="1"/><rect x="0" y="7" width="1" height="1"/><rect x="2" y="7" width="1" height="1"/><rect x="6" y="7" width="1" height="1"/><rect x="8" y="7" width="1" height="1"/></symbol>
+        <symbol id="heart" viewBox="0 0 7 6"><rect x="1" y="0" width="2" height="1"/><rect x="4" y="0" width="2" height="1"/><rect x="0" y="1" width="7" height="1"/><rect x="0" y="2" width="7" height="1"/><rect x="1" y="3" width="5" height="1"/><rect x="2" y="4" width="3" height="1"/><rect x="3" y="5" width="1" height="1"/></symbol>
+    </svg>
+    <canvas id="stage" aria-hidden="true"></canvas>
+    <div id="pulse" class="pulse" aria-hidden="true"></div>
 
-    <!-- Live VJ status readout -->
-    <div id="vjStatus" class="vj-status" aria-hidden="true"></div>
-
-    <!-- Overlay UI -->
-    <div id="overlay" class="overlay">
-        <div id="hud-top" class="hud hud-top">
-            <div class="hud-label">FREQ</div>
-            <div id="hud-freq" class="hud-value">---</div>
-            <div class="hud-separator"></div>
-            <div class="hud-label">BPM</div>
-            <div id="hud-bpm" class="hud-value">170</div>
-            <div class="hud-separator"></div>
-            <div class="hud-label">RMS</div>
-            <div id="hud-rms" class="hud-value">0.00</div>
+    <header class="bar top">
+        <div class="brand">
+            <svg id="brandIcon" class="invader" viewBox="0 0 9 8" aria-hidden="true"><use href="#invader"/></svg>
+            <span class="wordmark">WEB-KICK</span>
+            <a class="tag credit" href="https://soundcloud.com/spaceinvaders" target="_blank" rel="noopener">by Fab &middot; Space Invaders</a>
         </div>
-
-        <div id="startScreen" class="start-screen">
-            <div class="logo-container">
-                <div class="logo-ring ring-outer"></div>
-                <div class="logo-ring ring-middle"></div>
-                <div class="logo-ring ring-inner"></div>
-                <button id="playButton" type="button" class="play-btn" aria-label="Start Experience">
-                    <svg viewBox="0 0 100 100" class="play-icon">
-                        <polygon points="30,20 30,80 80,50" fill="currentColor"/>
-                    </svg>
-                </button>
-            </div>
-            <h1 class="title">MADKICK</h1>
-            <p class="subtitle">170 BPM · CONTINUOUS MODULATION · PROCEDURAL VFX</p>
+        <div class="tempo" role="group" aria-label="Tempo">
+            <button id="bpmDown" type="button" class="icon-btn" aria-label="Slower">&minus;</button>
+            <output id="bpm" class="bpm" aria-live="off">170</output>
+            <span class="unit">BPM</span>
+            <button id="bpmUp" type="button" class="icon-btn" aria-label="Faster">+</button>
         </div>
+    </header>
 
-        <div id="hud-bottom" class="hud hud-bottom">
-            <div id="spectrumBar" class="spectrum-bar"></div>
+    <footer class="bar deck">
+        <div class="transport">
+            <button id="play" type="button" class="play" aria-label="Play" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12.5-7.5z"/><path class="i-pause" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></svg>
+            </button>
+            <button id="auto" type="button" class="toggle" aria-pressed="true" title="Let the journey drive the macros (A)">AUTO</button>
+            <button id="spiral" type="button" class="toggle" title="Throw two beats into the spiral (S)">SPIRAL</button>
+            <button id="calm" type="button" class="toggle" aria-pressed="false" title="No inverted frames, no shake, softer flashes">CALM</button>
         </div>
+        <div class="macros">
+            <label class="macro"><span class="m-name">THUMP</span><output class="m-val" id="thumpVal">54 Hz</output>
+                <input id="thump" type="range" min="0" max="1" step="0.001" value="0.48"></label>
+            <label class="macro"><span class="m-name">DRIVE</span><output class="m-val" id="driveVal">35</output>
+                <input id="drive" type="range" min="0" max="1" step="0.001" value="0.35"></label>
+            <label class="macro"><span class="m-name">RUMBLE</span><output class="m-val" id="rumbleVal">30</output>
+                <input id="rumble" type="range" min="0" max="1" step="0.001" value="0.3"></label>
+            <label class="macro"><span class="m-name">FILTER</span><output class="m-val" id="filterVal">19.6k</output>
+                <input id="filter" class="zone-low" type="range" min="0" max="1" step="0.001" value="1"></label>
+        </div>
+    </footer>
+
+    <div id="start" class="start">
+        <div class="start-top">
+            <p class="warning" role="note"><strong>Photosensitivity warning.</strong> Flashing light, high-contrast patterns and fast motion may trigger seizures in people with photosensitive epilepsy. If that may be you, start without flashes, and stop if you feel unwell.</p>
+            <header class="start-head">
+                <svg class="invader title-icon" viewBox="0 0 9 8" aria-hidden="true"><use href="#invader"/></svg>
+                <h1 class="title">WEB-KICK</h1>
+            </header>
+        </div>
+        <button id="startBtn" type="button" class="start-btn" aria-label="Start">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+            <span>START</span>
+        </button>
+        <div class="start-copy">
+            <p class="lede">A 170 BPM tekno kick, synthesized live in your browser. No samples.</p>
+            <button id="startCalm" type="button" class="calm-btn">Start without flashes</button>
+            <p id="startNote" class="note">Sound on. Headphones or a sound system.</p>
+        </div>
+        <p class="colophon">
+            <a class="credit" href="https://soundcloud.com/spaceinvaders" target="_blank" rel="noopener">Made with <svg class="heart" viewBox="0 0 7 6" aria-label="love" role="img"><use href="#heart"/></svg> by Fab &middot; Space Invaders</a>
+            <span>Free tekno for free people</span>
+        </p>
     </div>
-
-    <audio id="audioPlayer" loop preload="auto">
-        <source src="kick.mp3" type="audio/mp3">
-    </audio>
 
     <script type="module" src="app.js"></script>
 </body>
