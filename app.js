@@ -3,11 +3,16 @@
  *
  * The audio thread is the clock. It posts every hit and beat with its sample
  * frame; this loop shows each one when the output timestamp says it is heard.
+ *
+ * The address says where the journey is: #c=37 starts at cycle 37 (and follows
+ * the session as it plays), #radio tunes in to the shared, clock-locked journey.
  */
 
 import { KickEngine } from './modules/audio.js';
 import { Visuals, MAX_WAVES, LOOKS, START_LIFT } from './modules/visuals.js';
 import { Ui, MACROS } from './modules/ui.js';
+import { Pad } from './modules/pad.js';
+import { RADIO_BPM, CYCLE_STEPS, radioPosition } from './modules/kick-worklet.js';
 
 // Chladni mode pairs (n, m) per section: higher numbers, denser plate.
 const MODES = {
@@ -25,6 +30,15 @@ const BUILD_MODES = [
 ];
 const ACCENT = [1.0, 0.302, 0.102];        // #ff4d1a
 const BPM_MIN = 120, BPM_MAX = 200;
+const MAX_CYCLE = 9999999;
+
+/** { radio, cycle } from the address: #radio, or #c=N. */
+function readHash() {
+    const h = location.hash.slice(1);
+    if (h === 'radio') return { radio: true, cycle: 0 };
+    const m = /^c=(\d{1,7})$/.exec(h);
+    return { radio: false, cycle: m ? Math.min(MAX_CYCLE, Number(m[1])) : 0 };
+}
 
 class App {
     constructor() {
@@ -41,7 +55,10 @@ class App {
         this.kickShown = 0;
 
         this.auto = true;
-        this.bpm = 170;
+        const at = readHash();
+        this.radio = at.radio;
+        this.cycle = at.cycle;                   // where a (re)start begins, outside RADIO
+        this.bpm = RADIO_BPM;
         this.macros = { thump: 0.48, drive: 0.35, rumble: 0.3, filter: 1 };
         this.shown = { ...this.macros };         // smoothed copy the picture uses
         this.hits = [];
@@ -56,11 +73,14 @@ class App {
 
         this.ages = new Float32Array(MAX_WAVES).fill(-1);
         this.vels = new Float32Array(MAX_WAVES);
+        this.origs = new Float32Array(MAX_WAVES * 2);
+        this.padShown = [0, 0, 0, 0];             // x, y, touch ring, crosshair
         this.scopeBytes = new Uint8Array(256);
         this.flat = new Uint8Array(256).fill(128);
         this.frame = {
             time: 0, kick: 0, drive: 0, rumble: 0, filter: 1, thump: 0.5, idle: 1, invert: 0, motion: 1,
             modeA: this.modeA, modeB: this.modeB, modeMix: 1, skinA: 0, skinB: 0, skinMix: 1, spiral: 0, lift: START_LIFT, accent: ACCENT, ages: this.ages, vels: this.vels,
+            origs: this.origs, pad: this.padShown,
         };
         this.nextDraw = 0;
         this.lastRaf = 0;
@@ -78,11 +98,24 @@ class App {
             onMacro: (k, v) => this.setMacro(k, v),
             onStartCalm: () => { this.setCalm(true); this.start(); },
             onCalm: () => this.setCalm(!this.calm),
-            onSpiral: () => { if (this.engine.running) this.engine.post({ type: 'spiral' }); },
+            onSpiral: () => this.throwSpiral(),
+            onRadio: () => this.setRadio(!this.radio),
+            onKick: () => this.padHit(null),
+        });
+        this.pad = new Pad(document.getElementById('stage'), {
+            enabled: () => this.engine.running && document.body.classList.contains('started'),
+            onHit: (x, y) => this.padHit(this.visuals.toPlate(x, y, this.frame.lift)),
+            onXY: (filter, drive) => this.setMacros({ filter, drive }),
+            onSpiral: () => this.throwSpiral(),
         });
         this.ui.setMacros(this.macros);
         this.ui.setBpm(this.bpm);
         this.ui.setCalm(this.calm);
+        this.ui.setRadio(this.radio);
+        // RADIO: tell the audio thread, four times a second, which step of the
+        // shared journey each context frame should play. A timer, not the frame
+        // loop, so a hidden tab keeps its lock.
+        setInterval(() => this.sendClock(), 250);
         if (!KickEngine.supported()) {
             this.ui.setStartError('This browser cannot run the synth (AudioWorklet over HTTPS is required).');
             this.ui.setStartBusy(true);
@@ -116,14 +149,70 @@ class App {
     }
 
     async play() {
-        // Settings go before 'run' so the first hit already uses them.
-        await this.engine.start([
+        // Settings go before 'run' so the first hit already uses them. In RADIO
+        // the audio thread joins the shared journey where the clock says it is.
+        this.engine.clearOffsets();
+        await this.engine.start(() => [
             { type: 'bpm', bpm: this.bpm },
             { type: 'auto', on: this.auto },
             { type: 'macros', ...this.macros },
-        ]);
+            { type: 'radio', on: this.radio },
+            ...(this.radio ? [this.clockMessage()].filter(Boolean) : []),
+        ], this.radio ? 0 : this.cycle * CYCLE_STEPS);
         this.hits.length = 0;
         this.ui.setPlaying(true);
+        this.writeHash();
+    }
+
+    /** { type: 'clock', frame, pos }: the radio step that a context frame plays. */
+    clockMessage() {
+        const ctx = this.engine.ctx;
+        const offset = this.engine.wallOffset();
+        if (!ctx || offset === null) return null;
+        const frame = Math.round(ctx.currentTime * ctx.sampleRate);
+        return { type: 'clock', frame, pos: radioPosition(offset + frame / ctx.sampleRate * 1000) };
+    }
+
+    sendClock() {
+        if (!this.radio || !this.engine.running) return;
+        const m = this.clockMessage();
+        if (m) this.engine.post(m);
+    }
+
+    /** RADIO on: AUTO at 170 BPM, on the shared journey. Taking a control back turns it off. */
+    setRadio(on) {
+        if (on === this.radio) return;
+        this.radio = on;
+        if (on) {
+            if (!this.auto) this.setAuto(true);
+            this.setBpm(RADIO_BPM);
+            this.engine.clearOffsets();
+            const m = this.clockMessage();
+            if (m) this.engine.post(m);
+        }
+        // Leaving the radio, the address keeps the cycle that was on air.
+        if (!on && this.heardCycle !== undefined) this.cycle = Math.min(MAX_CYCLE, this.heardCycle);
+        this.engine.post({ type: 'radio', on });
+        this.ui.setRadio(on);
+        this.writeHash();
+    }
+
+    /** Keep the address in step: #radio, or the cycle a reload would start from. */
+    writeHash() {
+        const hash = this.radio ? '#radio' : '#c=' + this.cycle;
+        if (location.hash !== hash) history.replaceState(null, '', hash);
+    }
+
+    throwSpiral() {
+        if (this.engine.running) this.engine.post({ type: 'spiral' });
+    }
+
+    /** A hit played by hand; xy is where on the plate (null: the centre). */
+    padHit(xy) {
+        if (!this.engine.running) return;
+        const m = { type: 'hit', vel: 1 };
+        if (xy) { m.x = xy[0]; m.y = xy[1]; }
+        this.engine.post(m);
     }
 
     toggle() {
@@ -144,6 +233,7 @@ class App {
     }
 
     setAuto(on) {
+        if (!on && this.radio) this.setRadio(false);
         this.auto = on;
         this.engine.post({ type: 'auto', on });
         if (!on) this.engine.post({ type: 'macros', ...this.macros });
@@ -152,14 +242,19 @@ class App {
 
     setBpm(bpm) {
         this.bpm = Math.max(BPM_MIN, Math.min(BPM_MAX, Math.round(bpm)));
+        if (this.radio && this.bpm !== RADIO_BPM) this.setRadio(false);
         this.engine.post({ type: 'bpm', bpm: this.bpm });
         this.ui.setBpm(this.bpm);
     }
 
     setMacro(k, v) {
+        this.setMacros({ [k]: v });
+    }
+
+    setMacros(values) {
         if (this.auto) this.setAuto(false);
-        this.macros[k] = v;
-        this.engine.post({ type: 'macros', [k]: v });
+        Object.assign(this.macros, values);
+        this.engine.post({ type: 'macros', ...values });
         this.ui.setMacros(this.macros);
     }
 
@@ -182,6 +277,11 @@ class App {
         // In the red zone, or at a peak, each bar opens with a short inverted frame.
         if (ev.beat === 0 && (this.macros.drive > 0.94 || ev.section === 'PEAK')) this.invertUntil = ev.time + 0.06;
         this.section = ev.section;
+        if (this.auto) this.heardCycle = ev.cycle;
+        if (this.auto && !this.radio && ev.cycle !== this.cycle) {
+            this.cycle = Math.min(MAX_CYCLE, ev.cycle);
+            this.writeHash();
+        }
         if (this.auto) {
             for (const k of MACROS) this.macros[k] = ev.macros[k];
             this.ui.setMacros(this.macros, ev.tune);
@@ -248,6 +348,8 @@ class App {
                 const h = this.hits[n - 1 - i];
                 this.ages[i] = h ? t - h.time : -1;
                 this.vels[i] = h ? h.vel : 0;
+                this.origs[i * 2] = h && h.x !== undefined ? h.x : 0;
+                this.origs[i * 2 + 1] = h && h.y !== undefined ? h.y : 0;
             }
             const last = this.hits[n - 1];
             if (last) kick = last.vel * Math.exp(-(t - last.time) / (0.05 + last.decay * 0.22));
@@ -283,6 +385,17 @@ class App {
         } else {
             f.modeMix = this.modeMix * this.modeMix * (3 - 2 * this.modeMix);
         }
+
+        // XY pad: the ring follows the finger at once and fades over 0.3 s after
+        // it lifts; the crosshair shows only while it drags.
+        const pad = this.padShown;
+        if (this.pad.active) {
+            const xy = this.visuals.toPlate(this.pad.x, this.pad.y, f.lift);
+            pad[0] = xy[0]; pad[1] = xy[1];
+        }
+        const kp = 1 - Math.exp(-dt / (this.pad.active ? 0.03 : 0.3));
+        pad[2] += kp * ((this.pad.active ? 1 : 0) - pad[2]);
+        pad[3] += kp * ((this.pad.dragging ? 1 : 0) - pad[3]);
 
         f.skinA = this.skinA;
         f.skinB = this.skinB;

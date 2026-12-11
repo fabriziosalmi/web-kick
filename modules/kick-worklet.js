@@ -10,10 +10,14 @@
  * phase-locked sub-octave, and a kick-ducked rumble comb network. The THUMP
  * macro (one knob from clicky to boomy) comes from mixi's TurboKick.
  *
- * Messages in:  { type: 'run', on }, { type: 'auto', on }, { type: 'bpm', bpm },
- *               { type: 'macros', thump, drive, rumble, filter }, { type: 'spiral' }
- * Messages out: { type: 'hit', frame, vel, decay, tune }, { type: 'spiral', frame, beats }
+ * Messages in:  { type: 'run', on, step }, { type: 'auto', on }, { type: 'bpm', bpm },
+ *               { type: 'macros', thump, drive, rumble, filter }, { type: 'spiral' },
+ *               { type: 'hit', vel, x, y }, { type: 'radio', on }, { type: 'clock', frame, pos }
+ * Messages out: { type: 'hit', frame, vel, decay, tune, x, y }, { type: 'spiral', frame, beats }
  *               { type: 'beat', frame, bar, beat, section, progress, cycle, macros, tune }
+ *
+ * Frames are context frames (currentFrame), so the main thread can turn them
+ * into context time and show each event when it is heard.
  */
 
 const TWO_PI = Math.PI * 2;
@@ -456,6 +460,22 @@ export class Spiral {
     }
 }
 
+// ── RADIO: one journey for everyone, locked to the wall clock ────────────
+//
+// Step n of the radio starts at RADIO_EPOCH + n sixteenths of 170 BPM, UTC.
+// Every listener whose device clock is right hears the same bar; the error is
+// the device clock's error plus whatever output latency the browser does not
+// report (Bluetooth, for one).
+
+export const RADIO_BPM = 170;
+export const RADIO_EPOCH = Date.UTC(2026, 0, 1);
+export const STEP_MS = 60000 / RADIO_BPM / 4;
+
+/** The radio's fractional step at a wall-clock time in ms (UTC). */
+export function radioPosition(wallMs) {
+    return (wallMs - RADIO_EPOCH) / STEP_MS;
+}
+
 // ── The journey: a 56-bar arc whose details rotate from cycle to cycle ─────
 //
 // The arc is always INTRO 8, GROOVE 16, BUILD 8, DROP 16, BREAK 8 bars. What
@@ -467,6 +487,7 @@ export class Spiral {
 // session is reproducible from the first hit.
 
 const CYCLE_BARS = 56;
+export const CYCLE_STEPS = CYCLE_BARS * 16;
 const SECTIONS = [
     { name: 'INTRO', start: 0, bars: 8 },
     { name: 'GROOVE', start: 8, bars: 16 },
@@ -648,6 +669,15 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
         this.frame = 0;
         this.step = 0;
         this.countdown = 0;
+        // RADIO: a reference { frame, pos } from the main thread, and the timing
+        // error still to be worked off, in samples (positive: we are late).
+        this.radio = false;
+        this.ref = null;
+        this.locked = false;
+        this.slew = 0;
+        // Things that need the exact frame wait for the start of the next block,
+        // where this.frame is the context's (messages arrive between blocks).
+        this.pendingHits = [];
 
         // Targets (set per step or by the UI) and their per-sample smoothed values.
         this.macros = { thump: 0.48, drive: 0.35, rumble: 0.3, filter: 1 };
@@ -672,15 +702,29 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
         switch (m.type) {
             case 'run':
                 if (m.on && !this.running) {
-                    this.step = 0;
+                    this.step = Number.isInteger(m.step) && m.step > 0 ? m.step : 0;
                     this.countdown = Math.round(this.sr * 0.01);
                     this.voice.remaining = 0;
                     this.rumble.clear();
                     this.svf.reset();
                     this.spiral.reset();
+                    this.locked = false;
+                    this.slew = 0;
                 }
                 this.running = !!m.on;
                 this.target.gain = m.on ? 1 : 0;
+                break;
+            case 'radio':
+                this.radio = !!m.on;
+                this.locked = false;
+                this.slew = 0;
+                if (!this.radio) this.ref = null;
+                break;
+            case 'clock':
+                this.ref = { frame: m.frame, pos: m.pos };
+                break;
+            case 'hit':
+                if (this.running) this.pendingHits.push(m);
                 break;
             case 'auto':
                 this.auto = !!m.on;
@@ -712,6 +756,45 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
         this.target.res = Math.max(this.journeyRes, growl * 1.1);
     }
 
+    /** Where the radio says the sequencer should be at this.frame, in steps. */
+    radioTarget() {
+        return this.ref.pos + (this.frame - this.ref.frame) / this.samplesPerStep;
+    }
+
+    /** The step that fires at sample i of a block where countdown starts at c is i = ceil(c) - 1. */
+    position() {
+        return this.step - (this.countdown - 1) / this.samplesPerStep;
+    }
+
+    /** Put the next step where the target says: used to join, or after a large error. */
+    jumpTo(target) {
+        const k = Math.ceil(target);
+        this.step = k;
+        this.countdown = (k - target) * this.samplesPerStep + 1;
+        this.slew = 0;
+        this.locked = true;
+    }
+
+    /**
+     * Follow a new clock reference. Up to 30 ms off, the error is worked off by
+     * shortening or stretching steps by at most 0.3% (inaudible as tempo); more
+     * than that (a suspended tab, a clock step), it jumps.
+     */
+    lock() {
+        const err = (this.radioTarget() - this.position()) * this.samplesPerStep;
+        if (!this.locked || Math.abs(err) > this.sr * 0.03) this.jumpTo(this.radioTarget());
+        else this.slew = err;
+    }
+
+    /** How many samples to take off the next step to work off the radio error. */
+    nudge(sps) {
+        if (this.slew === 0) return 0;
+        const max = sps * 0.003;
+        const c = clamp(this.slew, -max, max);
+        this.slew -= c;
+        return c;
+    }
+
     throwSpiral(frame) {
         this.spiral.throw(60 / this.bpm);
         if (this.port) this.port.postMessage({ type: 'spiral', frame, beats: 2 });
@@ -740,12 +823,21 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
                 macros: { ...this.macros }, tune: vp.tune,
             });
         }
-        if (!hit) return;
+        if (hit) this.fire(frame, vel);
+    }
+
+    /** One hit of the voice; x, y (plate coordinates) mark where a pad hit came from. */
+    fire(frame, vel, x, y) {
+        const vp = voiceParams(this.macros, this.semis);
         const r = push(this.macros.rumble, 1.3);
         const extra = r > 0.01 ? 0.45 + r * 0.65 : 0;
         this.voice.trigger(vp, vel, extra);
         this.rumble.duck();
-        if (this.port) this.port.postMessage({ type: 'hit', frame, vel, decay: vp.decay, tune: vp.tune });
+        if (this.port) {
+            const msg = { type: 'hit', frame, vel, decay: vp.decay, tune: vp.tune };
+            if (typeof x === 'number' && typeof y === 'number') { msg.x = x; msg.y = y; }
+            this.port.postMessage(msg);
+        }
     }
 
     process(inputs, outputs) {
@@ -755,6 +847,14 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
         const R = out[1] || null;
         const n = L.length;
         const t = this.target;
+        // The context's own frame counter: this processor may have been created
+        // after the context started, and its frames must match context time.
+        if (typeof currentFrame === 'number') this.frame = currentFrame;
+        if (this.running) {
+            if (this.radio && this.ref) this.lock();
+            for (const m of this.pendingHits) this.fire(this.frame, clamp(m.vel, 0, 1), m.x, m.y);
+        }
+        this.pendingHits.length = 0;
 
         if (!this.running && this.gain < 1e-4 && t.gain === 0) {
             for (let c = 0; c < out.length; c++) out[c].fill(0);
@@ -767,7 +867,7 @@ class WebKickProcessor extends (globalThis.AudioWorkletProcessor || class {}) {
         for (let i = 0; i < n; i++) {
             if (this.running && --this.countdown <= 0) {
                 this.onStep(this.frame + i);
-                this.countdown += sps;
+                this.countdown += sps - this.nudge(sps);
             }
             this.drive += k * (t.drive - this.drive);
             this.rumbleAmt += k * (t.rumble - this.rumbleAmt);
