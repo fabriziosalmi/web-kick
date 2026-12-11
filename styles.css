@@ -49,7 +49,13 @@ button:focus-visible, input:focus-visible { outline: 1px solid var(--accent); ou
     width: 100%;
     height: 100%;
     display: block;
+    /* The plate is an XY pad: no scrolling, zooming or long-press menus on it. */
+    touch-action: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
 }
+body.started #stage { cursor: crosshair; }
 
 /* ── Top bar ─────────────────────────────────────────────── */
 
@@ -372,6 +378,9 @@ body.no-gl .pulse {
     .tag { display: none; }
     .deck { grid-template-columns: 1fr; gap: 14px; }
     .macros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* Five controls on one row: the toggles share what the play button leaves. */
+    .transport { gap: 6px; }
+    .toggle { flex: 1 1 0; min-width: 0; padding: 0 4px; letter-spacing: 0.1em; }
 }
 
 @media (max-height: 520px) and (orientation: landscape) {

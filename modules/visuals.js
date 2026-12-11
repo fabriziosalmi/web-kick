@@ -3,8 +3,8 @@
  *
  * The picture is a vibrating plate. Chladni nodal lines (where the plate
  * stays still) are drawn as hairlines, with sand dots gathering on them. Each
- * kick sends a pressure wave out from the centre that bends the lines as it
- * passes. In the middle sits the speaker cone, ringed by a polar oscilloscope
+ * kick sends a pressure wave out from the centre (or from the finger, for a
+ * hit played on the plate) that bends the lines as it passes. In the middle sits the speaker cone, ringed by a polar oscilloscope
  * of the real output waveform.
  *
  * Every input is analytic (hit times and macro values from the audio thread),
@@ -38,6 +38,8 @@ uniform float uLift;                      // the cone sits this share of the hei
 uniform vec3  uAccent;
 uniform float uAge[${MAX_WAVES}];
 uniform float uVel[${MAX_WAVES}];
+uniform vec2  uOrig[${MAX_WAVES}];        // where each wave starts, in plate units
+uniform vec4  uPad;                       // finger x, y (plate units), touch ring, crosshair
 uniform sampler2D uScope;
 
 const float PI = 3.14159265;
@@ -132,7 +134,7 @@ void main(){
   p += (vec2(hash(vec2(uTime, 1.0)), hash(vec2(uTime, 2.0))) - 0.5) * shake;
   float r = length(p);
 
-  // Pressure waves: Gaussian shells travelling out from the cone.
+  // Pressure waves: Gaussian shells travelling out from the cone, or the finger.
   float disp = 0.0, shell = 0.0;
   float speed = 0.62 - xT * 0.22;
   for (int i = 0; i < ${MAX_WAVES}; i++){
@@ -140,7 +142,7 @@ void main(){
     if (a < 0.0 || a > 2.4) continue;
     float R = 0.08 + a * speed;
     float w = 0.02 + a * (0.06 + xT * 0.06);
-    float x = (r - R) / w;
+    float x = (length(p - uOrig[i]) - R) / w;
     float g = exp(-x * x) * uVel[i] * exp(-a * 1.8);
     disp -= g * sign(x);                                 // compression front, rarefaction tail
     shell += g;
@@ -223,6 +225,15 @@ void main(){
     float aw = sqrt(1.0 / (PI * PI) + 2.56) / (max(r, 1e-3) * s) * 1.6;
     float arm = hairline(fract(ph) - 0.5, aw) * smoothstep(R1, R1 + 0.06, r) * (1.0 - smoothstep(0.6, 1.0, r));
     col += uAccent * arm * uSpiral * 0.9;
+  }
+
+  // ---- XY pad: a ring under the finger, a crosshair while it drags ----
+  if (uPad.z + uPad.w > 0.001){
+    vec2 d = p - uPad.xy;
+    float pr = length(d);
+    float pw = 1.5 / s;
+    col += uAccent * hairline(pr - 0.028, pw) * uPad.z;
+    col += uAccent * (hairline(d.x, pw) + hairline(d.y, pw)) * step(0.045, pr) * uPad.w * 0.35;
   }
 
   // ---- Finish ----
@@ -312,6 +323,13 @@ export class Visuals {
 
     get pixels() { return this.canvas.width * this.canvas.height; }
 
+    /** Client px to the shader's plate units (short side -0.5..0.5, y up). */
+    toPlate(cx, cy, lift) {
+        const r = this.canvas.getBoundingClientRect();
+        const s = Math.min(r.width, r.height);
+        return [(cx - r.left - r.width / 2) / s, (r.height * (0.5 + lift) - (cy - r.top)) / s];
+    }
+
     /**
      * Step the render scale down fast when drawn frames run late, and back up
      * only after a long quiet stretch. `budgetMs` is the interval the loop is
@@ -373,6 +391,8 @@ export class Visuals {
         gl.uniform3f(u.uAccent, s.accent[0], s.accent[1], s.accent[2]);
         gl.uniform1fv(u.uAge, s.ages);
         gl.uniform1fv(u.uVel, s.vels);
+        gl.uniform2fv(u.uOrig, s.origs);
+        gl.uniform4f(u.uPad, s.pad[0], s.pad[1], s.pad[2], s.pad[3]);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, this.scopeTex);
         if (scopeBytes) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RED, gl.UNSIGNED_BYTE, scopeBytes);

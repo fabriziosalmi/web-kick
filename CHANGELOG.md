@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   stereo-linked peak limiter.
 - A photosensitivity warning at the top of the start screen, a "Start without
   flashes" button and a CALM toggle (on by default with reduced motion).
+- RADIO: one journey for everyone, locked to the UTC clock at 170 BPM, with
+  `R` and `#radio` links. Outside RADIO the address follows the cycle (`#c=37`).
+- The plate is an XY pad: a tap plays a kick whose wave starts under the
+  finger, a drag plays FILTER and DRIVE, a second finger throws the spiral.
 
 ### Removed
 - `kick.mp3`, the effects chain, the FFT analysis, the Canvas 2D renderer, the

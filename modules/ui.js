@@ -1,5 +1,5 @@
 /**
- * DOM side: transport, AUTO, SPIRAL, CALM, tempo stepper, the four macro sliders and the
+ * DOM side: transport, AUTO, RADIO, SPIRAL, CALM, tempo stepper, the four macro sliders and the
  * header icon. Writes to the DOM only when a shown value changes.
  */
 
@@ -16,7 +16,7 @@ function formatHz(hz) {
 export class Ui {
     constructor(h) {
         this.el = {
-            play: $('play'), auto: $('auto'), spiral: $('spiral'), calm: $('calm'), bpm: $('bpm'),
+            play: $('play'), auto: $('auto'), radio: $('radio'), spiral: $('spiral'), calm: $('calm'), bpm: $('bpm'),
             startCalm: $('startCalm'),
             bpmDown: $('bpmDown'), bpmUp: $('bpmUp'),
             icon: $('brandIcon'),
@@ -44,6 +44,7 @@ export class Ui {
         this.el.calm.addEventListener('click', () => h.onCalm());
         this.el.play.addEventListener('click', () => h.onToggle());
         this.el.auto.addEventListener('click', () => h.onAuto());
+        this.el.radio.addEventListener('click', () => h.onRadio());
         this.el.spiral.addEventListener('click', () => h.onSpiral());
         this.el.bpmDown.addEventListener('click', (e) => h.onBpm(e.shiftKey ? -5 : -1));
         this.el.bpmUp.addEventListener('click', (e) => h.onBpm(e.shiftKey ? 5 : 1));
@@ -54,6 +55,8 @@ export class Ui {
             if (e.code === 'Space' && !onControl) { e.preventDefault(); h.onToggle(); }
             else if (e.key === 'a' || e.key === 'A') h.onAuto();
             else if (e.key === 's' || e.key === 'S') h.onSpiral();
+            else if (e.key === 'r' || e.key === 'R') h.onRadio();
+            else if ((e.key === 'k' || e.key === 'K') && !e.repeat) h.onKick();
             else if (e.key === 'ArrowUp' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? 5 : 1); }
             else if (e.key === 'ArrowDown' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? -5 : -1); }
         });
@@ -84,6 +87,8 @@ export class Ui {
     setSpiral(on) { this.el.spiral.classList.toggle('on', on); }
 
     setAuto(on) { this.el.auto.setAttribute('aria-pressed', String(on)); }
+
+    setRadio(on) { this.el.radio.setAttribute('aria-pressed', String(on)); }
 
     setBpm(bpm) { this._text('bpm', this.el.bpm, String(bpm)); }
 

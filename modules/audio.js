@@ -13,6 +13,7 @@ export class KickEngine {
         this.running = false;
         this._wave = null;
         this._suspendTimer = 0;
+        this._offsets = [];
     }
 
     static supported() {
@@ -22,9 +23,11 @@ export class KickEngine {
     /**
      * Must be called from a user gesture: the context is created and resumed
      * before the first await, which is what iOS and Chrome's autoplay policy require.
-     * `init` messages reach the worklet before 'run', so the first hit uses them.
+     * `init` messages (or a function returning them, called once the context
+     * runs) reach the worklet before 'run', so the first hit uses them. `step`
+     * is where the sequencer starts.
      */
-    async start(init = []) {
+    async start(init = [], step = 0) {
         clearTimeout(this._suspendTimer);
         if (!this.ctx) {
             // iOS: play through the ringer switch, like a music app.
@@ -50,8 +53,8 @@ export class KickEngine {
             await this.ctx.resume();
         }
         this.queue.length = 0;
-        for (const m of init) this.post(m);
-        this.post({ type: 'run', on: true });
+        for (const m of typeof init === 'function' ? init() : init) this.post(m);
+        this.post({ type: 'run', on: true, step });
         this.running = true;
     }
 
@@ -90,6 +93,32 @@ export class KickEngine {
         }
         return ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
     }
+
+    /**
+     * The wall-clock time (ms, UTC) at which context time 0 is heard: Date.now()
+     * minus the context time leaving the speakers now. Date.now() ticks in whole
+     * ms and the output timestamp moves in blocks, so the median of the last
+     * 15 readings is returned. Null until the context has played something.
+     */
+    wallOffset() {
+        const ctx = this.ctx;
+        if (!ctx || ctx.state !== 'running') return null;
+        let heard = null;
+        if (ctx.getOutputTimestamp) {
+            const ts = ctx.getOutputTimestamp();
+            if (ts.contextTime > 0 && ts.performanceTime > 0) {
+                heard = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+            }
+        }
+        if (heard === null) heard = ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0);
+        const o = this._offsets;
+        o.push(Date.now() - heard * 1000);
+        if (o.length > 15) o.shift();
+        const sorted = o.slice().sort((a, b) => a - b);
+        return sorted[sorted.length >> 1];
+    }
+
+    clearOffsets() { this._offsets.length = 0; }
 
     /** Hand every queued event that is now audible to fn, in order. */
     drain(t, fn) {
