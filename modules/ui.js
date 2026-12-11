@@ -1,5 +1,5 @@
 /**
- * DOM side: transport, AUTO, SPIRAL, tempo stepper, the four macro sliders and the
+ * DOM side: transport, AUTO, SPIRAL, CALM, tempo stepper, the four macro sliders and the
  * header icon. Writes to the DOM only when a shown value changes.
  */
 
@@ -16,7 +16,8 @@ function formatHz(hz) {
 export class Ui {
     constructor(h) {
         this.el = {
-            play: $('play'), auto: $('auto'), spiral: $('spiral'), bpm: $('bpm'),
+            play: $('play'), auto: $('auto'), spiral: $('spiral'), calm: $('calm'), bpm: $('bpm'),
+            startCalm: $('startCalm'),
             bpmDown: $('bpmDown'), bpmUp: $('bpmUp'),
             icon: $('brandIcon'),
             start: $('startBtn'), note: $('startNote'),
@@ -39,6 +40,8 @@ export class Ui {
         }
 
         this.el.start.addEventListener('click', () => h.onStart());
+        this.el.startCalm.addEventListener('click', () => h.onStartCalm());
+        this.el.calm.addEventListener('click', () => h.onCalm());
         this.el.play.addEventListener('click', () => h.onToggle());
         this.el.auto.addEventListener('click', () => h.onAuto());
         this.el.spiral.addEventListener('click', () => h.onSpiral());
@@ -64,7 +67,9 @@ export class Ui {
 
     setStarted() { document.body.classList.add('started'); }
 
-    setStartBusy(busy) { this.el.start.disabled = busy; }
+    setStartBusy(busy) { this.el.start.disabled = busy; this.el.startCalm.disabled = busy; }
+
+    setCalm(on) { this.el.calm.setAttribute('aria-pressed', String(on)); }
 
     setStartError(msg) {
         this.el.note.textContent = msg;

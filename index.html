@@ -45,6 +45,7 @@
             </button>
             <button id="auto" type="button" class="toggle" aria-pressed="true" title="Let the journey drive the macros (A)">AUTO</button>
             <button id="spiral" type="button" class="toggle" title="Throw two beats into the spiral (S)">SPIRAL</button>
+            <button id="calm" type="button" class="toggle" aria-pressed="false" title="No inverted frames, no shake, softer flashes">CALM</button>
         </div>
         <div class="macros">
             <label class="macro"><span class="m-name">THUMP</span><output class="m-val" id="thumpVal">54 Hz</output>
@@ -59,16 +60,20 @@
     </footer>
 
     <div id="start" class="start">
-        <h1 class="title">
-            <svg class="invader title-icon" viewBox="0 0 9 8" aria-hidden="true"><use href="#invader"/></svg>
-            <span>WEB-KICK</span>
-        </h1>
+        <div class="start-top">
+            <p class="warning" role="note"><strong>Photosensitivity warning.</strong> Flashing light, high-contrast patterns and fast motion may trigger seizures in people with photosensitive epilepsy. If that may be you, start without flashes, and stop if you feel unwell.</p>
+            <header class="start-head">
+                <svg class="invader title-icon" viewBox="0 0 9 8" aria-hidden="true"><use href="#invader"/></svg>
+                <h1 class="title">WEB-KICK</h1>
+            </header>
+        </div>
         <button id="startBtn" type="button" class="start-btn" aria-label="Start">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
             <span>START</span>
         </button>
         <div class="start-copy">
-            <p class="lede">A 170 BPM tekno kick, synthesized live in your browser.<br>No samples. Drawn as a vibrating plate.</p>
+            <p class="lede">A 170 BPM tekno kick, synthesized live in your browser. No samples.</p>
+            <button id="startCalm" type="button" class="calm-btn">Start without flashes</button>
             <p id="startNote" class="note">Sound on. Headphones or a sound system.</p>
         </div>
         <p class="colophon">

@@ -28,7 +28,11 @@ The audio thread is the clock. The worklet runs the sequencer sample by sample a
 
 ## visuals.js
 
-One full-screen fragment shader, no framebuffers. Inputs are analytic: hit ages and velocities, the smoothed macros, the Chladni mode pair being morphed, the skin pair being morphed, the spiral envelope, and 256 bytes of the output waveform taken from a rising zero crossing. `adapt()` steps the render scale between 1, 0.8, 0.66 and 0.5.
+One full-screen fragment shader, no framebuffers. `--cone` and `--lift` are written to `<html>` from the canvas size so the start button sits exactly on the drawn cone; on the start screen the cone sits `START_LIFT` of the height below centre and rises to the centre once playing. Inputs are analytic: hit ages and velocities, the smoothed macros, the Chladni mode pair being morphed, the skin pair being morphed, the spiral envelope, and 256 bytes of the output waveform taken from a rising zero crossing. `adapt()` steps the render scale between 1, 0.8, 0.66 and 0.5.
+
+## CALM
+
+`App.calm` (stored as `webkick.calm` in localStorage, default from `prefers-reduced-motion`) sets the shader's `uMotion` to 0, which removes shake, sand jitter and the red-zone room flash and halves the kick's line flash; it also disables inverted frames and smooths the kick envelope with a 60 ms rise.
 
 ## Messages
 

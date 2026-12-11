@@ -20,6 +20,9 @@ void main(){ gl_Position = vec4(P[gl_VertexID], 0.0, 1.0); }`;
 export const MAX_WAVES = 6;
 export const LOOKS = ['PAPER', 'WEAVE', 'RIBS', 'CHROME'];
 const CONE_RADIUS = 0.16;          // share of the short side, as in the shader
+// On the start screen the cone sits this share of the height below centre, to
+// leave room above it for the warning and the title.
+export const START_LIFT = 0.07;
 
 const FRAG = `#version 300 es
 precision highp float;
@@ -31,6 +34,7 @@ uniform vec2  uModeA, uModeB;
 uniform float uModeMix;
 uniform float uSkinA, uSkinB, uSkinMix;   // looks being morphed, 0..3
 uniform float uSpiral;                    // the spiral throw, 0..1
+uniform float uLift;                      // the cone sits this share of the height below centre
 uniform vec3  uAccent;
 uniform float uAge[${MAX_WAVES}];
 uniform float uVel[${MAX_WAVES}];
@@ -115,7 +119,7 @@ float haloLook(int k){ return k == 3 ? 2.2 : k == 1 ? 0.6 : 1.0; }
 
 void main(){
   float s = min(uRes.x, uRes.y);
-  vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / s;          // the short side spans -0.5..0.5
+  vec2 p = (gl_FragCoord.xy - vec2(0.5, 0.5 - uLift) * uRes) / s;   // the short side spans -0.5..0.5
   int kA = int(uSkinA + 0.5), kB = int(uSkinB + 0.5);
   float km = uSkinMix;
 
@@ -161,7 +165,7 @@ void main(){
   } else {
     lines = vec3(mix(plateLook(kA, f, w), plateLook(kB, f, w), km));
   }
-  float lineGain = mix(0.08 + uDrive * 0.08, 0.10, uIdle) + uKick * (0.45 + uDrive * 0.3) + shell * 0.5;
+  float lineGain = mix(0.08 + uDrive * 0.08, 0.10, uIdle) + uKick * (0.45 + uDrive * 0.3) * mix(0.5, 1.0, uMotion) + shell * 0.5;
   lineGain *= 1.0 - xF * 0.85;
   vec3 ink = mix(INK, uAccent, xD * 0.65);
 
@@ -171,7 +175,7 @@ void main(){
   float tick = floor(uTime * 12.0);
   vec2 jitter = (vec2(hash(cid + tick), hash(cid.yx + 7.0 + tick)) - 0.5) * uKick * (0.5 + xR) * uMotion;
   vec2 cc = (cid + 0.5 + jitter) * cell;
-  vec2 cq = (cc - 0.5 * uRes) / s * 2.4 * (1.0 + disp * 0.035);
+  vec2 cq = (cc - vec2(0.5, 0.5 - uLift) * uRes) / s * 2.4 * (1.0 + disp * 0.035);
   float still = exp(-abs(plate(cq)) * 9.0);
   float big = mix(sandLook(kA), sandLook(kB), km);
   float dotR = cell * (0.06 + 0.10 * still) * big;
@@ -179,7 +183,7 @@ void main(){
   float sand = dotm * (0.10 + still * (0.35 + uKick * 0.6)) * (1.0 - xF);
 
   vec3 col = BG + ink * lines * lineGain + INK * sand + INK * shell * 0.05;
-  col += INK * uKick * xD * 0.05;                        // the whole room flashes in the red
+  col += INK * uKick * xD * 0.05 * uMotion;              // the whole room flashes in the red (not in CALM)
 
   // ---- Cone ----
   float exc = uKick * (0.5 + 0.5 * uThump + xT * 0.8);
@@ -295,6 +299,7 @@ export class Visuals {
         // The cone radius in CSS pixels, for the start button drawn over it.
         const css = Math.min(this.canvas.clientWidth, this.canvas.clientHeight) * CONE_RADIUS;
         document.documentElement.style.setProperty('--cone', css.toFixed(2) + 'px');
+        document.documentElement.style.setProperty('--lift', (this.canvas.clientHeight * START_LIFT).toFixed(2) + 'px');
         if (!this.ok) return;
         const dpr = Math.min(window.devicePixelRatio || 1, this.dprCap) * SCALES[this.scaleIdx];
         const w = Math.max(1, Math.round(this.canvas.clientWidth * dpr));
@@ -364,6 +369,7 @@ export class Visuals {
         gl.uniform1f(u.uSkinB, s.skinB);
         gl.uniform1f(u.uSkinMix, s.skinMix);
         gl.uniform1f(u.uSpiral, s.spiral);
+        gl.uniform1f(u.uLift, s.lift);
         gl.uniform3f(u.uAccent, s.accent[0], s.accent[1], s.accent[2]);
         gl.uniform1fv(u.uAge, s.ages);
         gl.uniform1fv(u.uVel, s.vels);

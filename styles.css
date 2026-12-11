@@ -12,6 +12,10 @@
     --safe-b: env(safe-area-inset-bottom, 0px);
     --safe-l: env(safe-area-inset-left, 0px);
     --safe-r: env(safe-area-inset-right, 0px);
+    /* Overwritten inline on <html> by visuals.js from the real canvas size:
+       the cone radius and how far below centre it sits on the start screen. */
+    --cone: 16vmin;
+    --lift: 7vh;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -31,7 +35,7 @@ html, body {
 }
 
 /* Controls only: a long press while dragging must not start a text selection. */
-.bar, .start-btn {
+.bar, .start-btn, .calm-btn {
     user-select: none;
     -webkit-user-select: none;
 }
@@ -212,38 +216,55 @@ body:not(.started) .deck { opacity: 0; pointer-events: none; }
     position: fixed;
     inset: 0;
     z-index: 3;
-    --cone: 16vmin;
     --gap: clamp(14px, 3vmin, 32px);
-    /* The scope ring and its swing sit outside the cone, up to about 1.7x its radius. */
-    --ring: calc(var(--cone) * 1.7);
-    background: radial-gradient(circle at 50% 50%, rgba(8, 8, 9, 0) calc(var(--cone) * 1.05), rgba(8, 8, 9, 0.6) calc(var(--cone) * 2.6));
+    /* At rest the scope ring and its halo reach about 1.4x the cone radius. */
+    --ring: calc(var(--cone) * 1.4);
+    background: radial-gradient(circle at 50% calc(50% + var(--lift)), rgba(8, 8, 9, 0) calc(var(--cone) * 1.05), rgba(8, 8, 9, 0.6) calc(var(--cone) * 2.6));
     transition: opacity 0.5s ease, visibility 0.5s;
 }
 body.started .start { opacity: 0; visibility: hidden; pointer-events: none; }
 
-.title {
+/* Top column: from under the header down to the ring. The warning comes first;
+   the title takes what height is left and sizes itself to it (cqh). */
+.start-top {
     position: absolute;
-    left: 0;
-    right: 0;
-    bottom: calc(50% + var(--ring) + var(--gap));
-    text-align: center;
+    top: calc(var(--pad) + var(--safe-t) + 46px);
+    bottom: calc(50% - var(--lift) + var(--ring) + var(--gap));
+    left: var(--pad);
+    right: var(--pad);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: clamp(8px, 2vh, 20px);
+}
+
+.start-head {
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+    container-type: size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6cqh;
+}
+
+.title {
     font-weight: 700;
-    font-size: clamp(36px, min(12vw, 11vh), 150px);
+    font-size: min(150px, 12vw, 62cqh);
     line-height: 0.8;
     letter-spacing: -0.04em;
     /* The trailing letter-spacing would pull the word left of centre. */
     text-indent: -0.04em;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: clamp(14px, 2.5vmin, 26px);
 }
-.title-icon { width: clamp(30px, 5vmin, 48px); height: auto; color: var(--accent); text-indent: 0; }
+.title-icon { width: min(44px, 22cqh); height: auto; color: var(--accent); }
+@container (max-height: 110px) { .title-icon { display: none; } }
 
 .start-btn {
     position: absolute;
     left: 50%;
-    top: 50%;
+    top: calc(50% + var(--lift));
     width: calc(var(--cone) * 2);
     height: calc(var(--cone) * 2);
     transform: translate(-50%, -50%);
@@ -269,16 +290,42 @@ body.started .start { opacity: 0; visibility: hidden; pointer-events: none; }
     position: absolute;
     left: var(--pad);
     right: var(--pad);
-    top: calc(50% + var(--ring) + var(--gap));
+    top: calc(50% + var(--lift) + var(--ring) + var(--gap));
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     text-align: center;
 }
 
-.lede { color: var(--dim); font-size: clamp(0.75rem, 1.4vw, 0.875rem); line-height: 1.7; max-width: 46ch; }
+.lede { color: var(--dim); font-size: clamp(0.6875rem, 1.3vw, 0.8125rem); line-height: 1.6; max-width: 48ch; }
 .note { color: var(--dim); font-size: 0.6875rem; }
+
+.warning {
+    /* First thing on the start screen, right under the header. */
+    flex: none;
+    max-width: 96ch;
+    text-align: center;
+    background: rgba(8, 8, 9, 0.85);
+    padding: 8px 14px;
+    border: 1px solid var(--faint);
+    color: var(--ink);
+    font-size: 0.6875rem;
+    line-height: 1.6;
+}
+.warning strong { color: var(--accent); letter-spacing: 0.08em; }
+
+.calm-btn {
+    padding: 9px 16px;
+    border: 1px solid var(--faint);
+    color: var(--ink);
+    font-size: 0.6875rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    transition: border-color 0.15s;
+}
+.calm-btn:hover, .calm-btn:focus-visible { border-color: var(--ink); }
+.calm-btn[disabled] { opacity: 0.4; cursor: default; }
 .note.error { color: var(--accent); }
 
 .colophon {
@@ -298,9 +345,10 @@ body.started .start { opacity: 0; visibility: hidden; pointer-events: none; }
 }
 .colophon .credit { letter-spacing: 0.3em; }
 
-@media (max-height: 520px) and (orientation: landscape) {
-    .lede, .colophon { display: none; }
-}
+/* Short screens: the warning and the calm start always stay; the rest gives way. */
+@media (max-height: 860px) { .note { display: none; } }
+@media (max-height: 640px) { .lede { display: none; } }
+@media (max-height: 520px) and (orientation: landscape) { .colophon { display: none; } }
 
 /* ── Fallback when WebGL2 is missing: a plain ring that breathes with the kick ── */
 

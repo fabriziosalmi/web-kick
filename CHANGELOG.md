@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the kicks.
 - Master low-pass with per-sample coefficients and saturated resonance, and a
   stereo-linked peak limiter.
+- A photosensitivity warning at the top of the start screen, a "Start without
+  flashes" button and a CALM toggle (on by default with reduced motion).
 
 ### Removed
 - `kick.mp3`, the effects chain, the FFT analysis, the Canvas 2D renderer, the

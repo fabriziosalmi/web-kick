@@ -6,7 +6,7 @@
  */
 
 import { KickEngine } from './modules/audio.js';
-import { Visuals, MAX_WAVES, LOOKS } from './modules/visuals.js';
+import { Visuals, MAX_WAVES, LOOKS, START_LIFT } from './modules/visuals.js';
 import { Ui, MACROS } from './modules/ui.js';
 
 // Chladni mode pairs (n, m) per section: higher numbers, denser plate.
@@ -32,7 +32,13 @@ class App {
         this.visuals = new Visuals(document.getElementById('stage'));
         this.pulse = document.getElementById('pulse');
         if (!this.visuals.ok) document.body.classList.add('no-gl');
-        this.reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+        // CALM: no inverted frames, no shake, softened kick flashes. On when the
+        // system asks for reduced motion, or when chosen; remembered per browser.
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        let saved = null;
+        try { saved = localStorage.getItem('webkick.calm'); } catch { /* storage blocked */ }
+        this.calm = saved === null ? reduced : saved === '1';
+        this.kickShown = 0;
 
         this.auto = true;
         this.bpm = 170;
@@ -54,7 +60,7 @@ class App {
         this.flat = new Uint8Array(256).fill(128);
         this.frame = {
             time: 0, kick: 0, drive: 0, rumble: 0, filter: 1, thump: 0.5, idle: 1, invert: 0, motion: 1,
-            modeA: this.modeA, modeB: this.modeB, modeMix: 1, skinA: 0, skinB: 0, skinMix: 1, spiral: 0, accent: ACCENT, ages: this.ages, vels: this.vels,
+            modeA: this.modeA, modeB: this.modeB, modeMix: 1, skinA: 0, skinB: 0, skinMix: 1, spiral: 0, lift: START_LIFT, accent: ACCENT, ages: this.ages, vels: this.vels,
         };
         this.nextDraw = 0;
         this.lastRaf = 0;
@@ -70,10 +76,13 @@ class App {
             onAuto: () => this.setAuto(!this.auto),
             onBpm: (d) => this.setBpm(this.bpm + d),
             onMacro: (k, v) => this.setMacro(k, v),
+            onStartCalm: () => { this.setCalm(true); this.start(); },
+            onCalm: () => this.setCalm(!this.calm),
             onSpiral: () => { if (this.engine.running) this.engine.post({ type: 'spiral' }); },
         });
         this.ui.setMacros(this.macros);
         this.ui.setBpm(this.bpm);
+        this.ui.setCalm(this.calm);
         if (!KickEngine.supported()) {
             this.ui.setStartError('This browser cannot run the synth (AudioWorklet over HTTPS is required).');
             this.ui.setStartBusy(true);
@@ -126,6 +135,12 @@ class App {
         } else {
             this.play().catch((err) => console.error(err));
         }
+    }
+
+    setCalm(on) {
+        this.calm = on;
+        try { localStorage.setItem('webkick.calm', on ? '1' : '0'); } catch { /* storage blocked */ }
+        this.ui.setCalm(on);
     }
 
     setAuto(on) {
@@ -236,7 +251,7 @@ class App {
             }
             const last = this.hits[n - 1];
             if (last) kick = last.vel * Math.exp(-(t - last.time) / (0.05 + last.decay * 0.22));
-            f.invert = !this.reducedMotion.matches && t < this.invertUntil ? 1 : 0;
+            f.invert = !this.calm && t < this.invertUntil ? 1 : 0;
             // Spiral: in over 0.2 s, held while the throw captures, then a long tail.
             const age = this.spiralAt < 0 ? -1 : t - this.spiralAt;
             if (age < 0) f.spiral = 0;
@@ -274,14 +289,21 @@ class App {
         f.skinMix = this.skinMix * this.skinMix * (3 - 2 * this.skinMix);
         const spiralOn = f.spiral > 0.1;
         if (spiralOn !== this.spiralShown) { this.spiralShown = spiralOn; this.ui.setSpiral(spiralOn); }
+        // Once started, the cone rises from its start-screen place to the centre.
+        const liftTarget = document.body.classList.contains('started') ? 0 : START_LIFT;
+        f.lift += (1 - Math.exp(-dt / 0.15)) * (liftTarget - f.lift);
         f.time = (ts / 1000) % 1000;
-        f.kick = kick;
+        // In CALM the kick's light rises over about 60 ms instead of at once, so
+        // 16th-note rolls swell rather than flicker.
+        if (this.calm) this.kickShown += (1 - Math.exp(-dt / 0.06)) * (kick - this.kickShown);
+        else this.kickShown = kick;
+        f.kick = this.kickShown;
         f.drive = this.shown.drive;
         f.rumble = this.shown.rumble;
         f.filter = this.shown.filter;
         f.thump = this.shown.thump;
         f.idle = this.idle;
-        f.motion = this.reducedMotion.matches ? 0 : 1;
+        f.motion = this.calm ? 0 : 1;
 
         if (this.visuals.ok) {
             const scope = playing ? this.engine.scope(this.scopeBytes) : this.flat;

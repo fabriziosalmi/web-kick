@@ -19,7 +19,12 @@ A 170 BPM tekno kick, synthesized live in your browser and drawn as a vibrating 
 | `Space` | Play / pause |
 | `A` | Toggle AUTO (the journey drives the macros; touching a slider takes over) |
 | `S` | Throw the spiral |
+| CALM | No inverted frames, no shake, softer kick flashes (remembered per browser) |
 | `Up` / `Down` | Tempo +1 / -1 BPM (with `Shift`: 5), from 120 to 200 |
+
+## Photosensitivity
+
+The page shows flashing light, high-contrast patterns and fast motion, which may trigger seizures in people with photosensitive epilepsy. The start screen says so before anything plays and offers **Start without flashes**, which turns on CALM: no inverted frames, no shake, no red-zone room flash, and the kick's light rises over about 60 ms instead of at once, so 16th-note rolls swell rather than flicker. CALM is on by default when the system asks for reduced motion. It reduces the risk; it has not been tested against the WCAG 2.3.1 three-flashes threshold.
 
 ## Getting started
 
