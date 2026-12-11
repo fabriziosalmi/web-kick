@@ -1,12 +1,13 @@
-# Contributing to MADKICK
+# Contributing to web-kick
 
-Thanks for your interest! MADKICK is a vanilla-JS, dependency-free
-audiovisual toy. Contributions of all sizes are welcome.
+Thanks for your interest. web-kick is a vanilla-JS, dependency-free
+audiovisual instrument. Contributions of all sizes are welcome.
 
 ## Running locally
 
-The app uses **ES modules**, so it must be served over HTTP — opening
-`index.html` from the filesystem (`file://`) will not load the modules.
+The app uses ES modules and an AudioWorklet, so it must be served over HTTP
+from `localhost` or over HTTPS. Opening `index.html` from the filesystem
+(`file://`) does not work.
 
 ```sh
 git clone https://github.com/fabriziosalmi/web-kick.git
@@ -23,17 +24,17 @@ extension, etc.).
 See [README-modules.md](README-modules.md) for the full module breakdown.
 Key files:
 
-- `modules/glRenderer.js` — WebGL2 fragment-shader engine (primary visuals)
-- `modules/vfxRenderer.js` — Canvas 2D fallback
-- `modules/audioAnalysis.js` — real-time feature extraction feeding both
-- `app.js` — orchestrator (audio ↔ renderer, VJ keys, intro)
+- `modules/kick-worklet.js`: everything that makes sound (audio thread)
+- `modules/visuals.js`: the one-pass WebGL2 renderer
+- `app.js`: the frame loop, driven by events stamped in the audio clock
 
 ## Making changes
 
 1. Branch off `main`.
 2. Keep it dependency-free and buildless — it must stay a static page.
 3. There's no test suite; CI runs `node --check` on the JS. Please make sure
-   your sources parse and the page runs (serve it and click Play).
+   your sources parse and the page runs (serve it and press Start). The DSP
+   can be rendered offline in Node, see README-modules.md.
 4. Match the surrounding code style (no framework, small modules, no globals).
 5. Open a PR against `main` with a clear description of the change.
 

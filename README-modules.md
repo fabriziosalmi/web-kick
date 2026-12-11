@@ -1,230 +1,42 @@
-# MadKick - Documentazione Codice Modulare
-
-## Panoramica
-
-Questo documento descrive la struttura modulare rifattorizzata del progetto MadKick, un'applicazione web audio per la riproduzione di kick drum con effetti dinamici in tempo reale.
-
-## Struttura del Progetto
+# web-kick: how the code is laid out
 
 ```
-web-kick/
-├── index.html              # Pagina principale
-├── styles.css              # Stili CSS
-├── app.js                  # Applicazione principale (orchestratore)
-├── script-legacy.js        # Versione originale (backup)
-├── modules/                # Moduli del sistema
-│   ├── audioEngine.js      # Motore audio (contesto + analyser)
-│   ├── audioEffects.js     # Sistema di effetti
-│   ├── audioAnalysis.js    # Analisi real-time (bande, onset, RMS/centroid)
-│   ├── glRenderer.js       # Motore visivo WebGL2 (primario)
-│   ├── vfxRenderer.js      # Renderer Canvas 2D (fallback automatico)
-│   └── uiManager.js        # Gestione interfaccia utente
-├── kick.mp3               # File audio
-├── kick.jpg               # Immagine di sfondo
-└── README-modules.md      # Questa documentazione
+index.html            markup: canvas, header, deck, start screen, the invader and heart symbols
+styles.css            layout, type, sliders and their red zones
+app.js                App: the frame loop, events from the audio thread, controls
+modules/
+  kick-worklet.js     everything that makes sound (audio thread)
+  audio.js            KickEngine: the main-thread side of the audio
+  visuals.js          Visuals: the WebGL2 renderer
+  ui.js               Ui: DOM controls and readouts
 ```
 
-> **Nota:** dalla v1.0.5 il rendering visivo è gestito da `glRenderer.js`
-> (WebGL2 a fragment shader). `vfxRenderer.js` resta come fallback Canvas 2D
-> quando WebGL2 non è disponibile. `audioAnalysis.js` estrae le feature che
-> pilotano entrambi i renderer. Vedi il [README](README.md) per feature e
-> controlli VJ.
+## The clock
 
-## Architettura Modulare
+The audio thread is the clock. The worklet runs the sequencer sample by sample and posts every hit, beat and spiral throw with the sample frame it happened on. `KickEngine` stamps each event with `frame / sampleRate` and keeps them in a queue. Every frame, `App.tick` asks the engine which context time is leaving the speakers now (`getOutputTimestamp`, falling back to `currentTime` minus the output latency) and takes the events up to that time. The picture therefore shows a kick when it is heard, not when it was computed.
 
-### 1. AudioEngine (`modules/audioEngine.js`)
+## kick-worklet.js
 
-**Responsabilità:**
-- Inizializzazione del contesto Web Audio API
-- Gestione del source audio dall'elemento HTML
-- Controllo play/pause dell'audio
-- Gestione del ciclo di vita del contesto audio
+- `KickVoice`: the kick, after `KickVoice` in oldschoolbox. Parameters are latched per hit; drive is read per sample.
+- `Rumble`: four comb taps (the last one a 1/16 note), a 190 Hz low-pass, a 34 Hz high-pass, ducked by each hit.
+- `Spiral`: the freetekno throw, after `SpiralFx` in oldschoolbox. Two beats of the kick through a 300 Hz high-pass, a tempo-synced jet flanger (L and R apart) and grit, into a dotted-16th dub delay chopped on the 16ths. The only source of stereo.
+- `SvfLowpass`: Zavalishin TPT state-variable low-pass with per-sample coefficients and a soft-saturated band-pass state.
+- `Limiter`: stereo-linked peak limiter, 0.5 ms attack, 80 ms release, before a soft clipper.
+- `journey(bar, step)`: a pure function from position to macros, hit, velocity and pitch. The 56-bar arc and its rotating variants live here.
+- `voiceParams` and `push`: macro values to voice parameters, and the red-zone mapping above 0.85.
+- `WebKickProcessor`: the processor. Registered as `webkick` only when `registerProcessor` exists, so the file can also be imported on the main thread (for `voiceParams`) and in Node for offline tests.
 
-**Metodi principali:**
-- `initialize(audioElement)` - Inizializza il motore audio
-- `play()` - Avvia la riproduzione
-- `pause()` - Mette in pausa
-- `getContext()` - Restituisce il contesto audio
-- `getSource()` - Restituisce il source per collegarlo agli effetti
+## visuals.js
 
-### 2. AudioEffects (`modules/audioEffects.js`)
+One full-screen fragment shader, no framebuffers. Inputs are analytic: hit ages and velocities, the smoothed macros, the Chladni mode pair being morphed, the skin pair being morphed, the spiral envelope, and 256 bytes of the output waveform taken from a rising zero crossing. `adapt()` steps the render scale between 1, 0.8, 0.66 and 0.5.
 
-**Responsabilità:**
-- Creazione e configurazione di tutti gli effetti audio
-- Gestione della catena di effetti
-- Modulazione dinamica dei parametri
-- Pulizia delle risorse (intervalli, oscillatori)
+## Messages
 
-**Effetti implementati:**
-- **Filtro Passa-Basso Dinamico**: Modula frequenza e Q factor
-- **Distorsione WaveShaper**: Curva di distorsione variabile
-- **EQ Low-Shelf Modulato**: Con LFO per movimento
-- **Delay con Feedback**: Tempi e feedback randomici
-- **Compressore Dinamico**: Per controllo della dinamica
+| Direction | Message |
+|---|---|
+| main to worklet | `run {on}`, `auto {on}`, `bpm {bpm}`, `macros {thump, drive, rumble, filter}`, `spiral` |
+| worklet to main | `hit {frame, vel, decay, tune}`, `beat {frame, bar, beat, section, progress, cycle, macros, tune}`, `spiral {frame, beats}` |
 
-**Metodi principali:**
-- `createEffectsChain(source)` - Crea l'intera catena di effetti
-- `makeDistortionCurve(amount)` - Genera curve di distorsione custom
-- `dispose()` - Pulisce risorse e intervalli
+## Testing the DSP offline
 
-### 3. UIManager (`modules/uiManager.js`)
-
-**Responsabilità:**
-- Gestione degli eventi dell'interfaccia utente
-- Controllo dello stato visuale del pulsante
-- Gestione dell'accessibilità (keyboard navigation)
-- Visualizzazione di errori e notifiche
-
-**Caratteristiche:**
-- Pattern callback per comunicazione con altri moduli
-- Gestione stati play/pause con feedback visivo
-- Supporto accessibilità (ARIA labels, keyboard events)
-- Sistema di notifiche per errori
-
-**Metodi principali:**
-- `initialize(playButton)` - Configura l'interfaccia
-- `setOnPlayCallback(callback)` - Imposta callback per play
-- `setOnPauseCallback(callback)` - Imposta callback per pause
-- `showError(message)` - Mostra notifiche di errore
-
-### 4. App Principal (`app.js`)
-
-**Responsabilità:**
-- Orchestrazione di tutti i moduli
-- Inizializzazione lazy del sistema audio
-- Gestione degli errori globali
-- Sincronizzazione tra UI e audio
-
-**Caratteristiche:**
-- Inizializzazione audio solo su user gesture (browser policy)
-- Gestione robusta degli errori
-- Debug mode per development
-- Pulizia automatica delle risorse
-
-## Vantaggi della Modularizzazione
-
-### 1. **Separazione delle Responsabilità**
-Ogni modulo ha una responsabilità specifica e ben definita:
-- `AudioEngine`: Solo gestione audio di base
-- `AudioEffects`: Solo creazione e gestione effetti
-- `UIManager`: Solo interfaccia utente
-- `App`: Solo orchestrazione
-
-### 2. **Manutenibilità**
-- Codice più leggibile e organizzato
-- Facile individuazione e risoluzione di bug
-- Modifiche isolate senza impatti su altri moduli
-- Commentazione dettagliata per ogni funzione
-
-### 3. **Testabilità**
-- Ogni modulo può essere testato indipendentemente
-- Dipendenze iniettate tramite costruttore
-- Interfacce chiare tra moduli
-
-### 4. **Riusabilità**
-- Moduli possono essere riutilizzati in altri progetti
-- AudioEffects può essere esteso con nuovi effetti
-- UIManager è generico per qualsiasi player audio
-
-### 5. **Estensibilità**
-- Facile aggiunta di nuovi effetti in AudioEffects
-- Possibilità di sostituire moduli singoli
-- Architettura aperta per future funzionalità
-
-## Dettagli Tecnici degli Effetti
-
-### Filtro Passa-Basso Dinamico
-```javascript
-// Configurazione e modulazione automatica
-filter.frequency: 500Hz - 5500Hz (random ogni secondo)
-filter.Q: 0 - 10 (random ogni secondo)
-```
-
-### Distorsione WaveShaper
-```javascript
-// Curva matematica per distorsione armonica
-formula: ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x))
-oversample: 4x (anti-aliasing)
-```
-
-### EQ Low-Shelf con LFO
-```javascript
-// Modulazione sinusoidale del gain
-frequency: 250Hz (frequenza di shelf)
-LFO: 1Hz sine wave, ±5dB modulation
-```
-
-### Delay con Feedback
-```javascript
-// Delay molto breve per texture
-delayTime: 0-5ms (random)
-feedback: 0-50% (random)
-```
-
-### Compressore Dinamico
-```javascript
-// Configurazione per punch e consistenza
-threshold: -24dB
-ratio: 12:1
-attack: 3ms
-release: 250ms
-```
-
-## Gestione degli Errori
-
-Il sistema implementa una gestione robusta degli errori su più livelli:
-
-1. **Livello Modulo**: Ogni modulo gestisce i propri errori specifici
-2. **Livello App**: L'orchestratore cattura errori tra moduli
-3. **Livello UI**: Notifiche visive per l'utente
-4. **Livello Browser**: Gestione policy audio dei browser moderni
-
-## Browser Compatibility
-
-Il codice utilizza:
-- **ES6 Modules**: Supporto moderno richiesto
-- **Web Audio API**: Chrome 34+, Firefox 25+, Safari 14.1+
-- **AudioContext**: Con fallback webkitAudioContext per Safari
-
-## Performance
-
-Ottimizzazioni implementate:
-- **Lazy Initialization**: Audio context creato solo su user gesture
-- **Resource Cleanup**: Pulizia automatica di intervalli e oscillatori
-- **Oversampling**: 4x per ridurre aliasing nella distorsione
-- **Efficient Curves**: Curve di distorsione pre-calcolate
-
-## Debug e Development
-
-In modalità development (localhost), l'app è disponibile come `window.madKickApp` per debug nella console del browser.
-
-Esempio di utilizzo:
-```javascript
-// Accesso ai moduli in console
-window.madKickApp.audioEngine.getContext()
-window.madKickApp.audioEffects.getEffect('lowPassFilter')
-window.madKickApp.uiManager.getPlayingState()
-```
-
-## Migrazione dal Codice Legacy
-
-Il file `script-legacy.js` contiene il codice originale come backup. Le principali differenze:
-
-| Legacy | Modulare |
-|--------|----------|
-| Tutto in un file | Separato in 4 moduli |
-| Variabili globali | Incapsulamento in classi |
-| Commenti minimi | Documentazione completa |
-| Gestione errori basic | Sistema robusto di error handling |
-| No cleanup | Gestione automatica risorse |
-
-## Conclusioni
-
-La ristrutturazione modulare migliora significativamente:
-- **Qualità del codice**: Organizzazione e leggibilità
-- **Manutenibilità**: Modifiche isolate e sicure
-- **Robustezza**: Gestione errori e pulizia risorse
-- **Documentazione**: Commenti dettagliati e spiegazioni tecniche
-- **Estensibilità**: Architettura aperta per future funzionalità
-
-Il codice è ora pronto per sviluppi futuri e manutenzione a lungo termine.
+`kick-worklet.js` runs in Node with three stubs: a global `sampleRate`, an `AudioWorkletProcessor` base class with a `port`, and no `registerProcessor`. Instantiate `WebKickProcessor`, send it messages with `onMessage`, and call `process([], [[L, R]])` with 128-sample buffers.

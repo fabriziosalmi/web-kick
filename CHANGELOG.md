@@ -4,6 +4,35 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.0.0] - Unreleased
+
+### Changed
+- The project is called web-kick. New look: a monochrome vibrating plate with
+  one signal colour, JetBrains Mono on a hairline grid, a pixel invader.
+- The kick is synthesized in an AudioWorklet instead of looping an mp3 through
+  randomly re-modulated nodes. The voice follows KickVoice in oldschoolbox; the
+  THUMP macro follows TurboKick in mixi.
+- The picture is one WebGL2 pass instead of five (scene, bright pass, four
+  blur passes, composite), runs at 60 fps while playing and 30 fps idle, and
+  is driven by hit times from the audio thread instead of an FFT.
+- Phones get a larger audio buffer, and iOS plays through the ringer switch.
+
+### Added
+- A 56-bar journey with rotating build, drop and break variants, phrase fills
+  and key changes; it repeats every 120 cycles (about 2 h 38 min).
+- Four macros (THUMP, DRIVE, RUMBLE, FILTER) with a red zone, AUTO, and a
+  tempo stepper (120 to 200 BPM).
+- The spiral: a freetekno throw after SpiralFx in oldschoolbox, in stereo.
+  Automatic one cycle in seven, or by hand with SPIRAL or `S`.
+- Skins for cone, plate and scope (paper, weave, ribs, chrome), morphing on
+  the kicks.
+- Master low-pass with per-sample coefficients and saturated resonance, and a
+  stereo-linked peak limiter.
+
+### Removed
+- `kick.mp3`, the effects chain, the FFT analysis, the Canvas 2D renderer, the
+  VJ keys, `script-legacy.js` and the Orbitron font.
+
 ## [1.0.6] — 2026-07-19
 
 ### Added

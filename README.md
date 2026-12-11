@@ -1,51 +1,29 @@
-# MADKICK — Procedural VFX Audiovisual Engine
+# web-kick
 
-MADKICK is a browser-based audiovisual experience: an endlessly evolving **170 BPM kick drum** — continuously re-modulated through a Web Audio effects chain — drives a **WebGL2 fragment-shader engine** rendering a brutalist-rave visual in real time. Real-time frequency analysis meets generative art. No build step, no dependencies, just a static page.
+A 170 BPM tekno kick, synthesized live in your browser and drawn as a vibrating plate. No samples, no build step, no dependencies: a static page.
 
-## 🔈 [Kick it now!](https://fabriziosalmi.github.io/web-kick/)
+**[Kick it now](https://fabriziosalmi.github.io/web-kick/)**
 
-## ✨ What it does
+## What it does
 
-- **Endless evolving kick** — a 170 BPM loop pushed through a modulated chain (dynamic low-pass, waveshaper distortion, LFO-driven low-shelf EQ, feedback delay, compressor) so it never sounds twice the same.
-- **WebGL2 brutalist-rave visuals** — a full-screen fragment-shader engine reacting to the audio, with an automatic **Canvas 2D fallback** when WebGL2 is unavailable.
-- **Deterministic multi-impact intro** — the first ~3 seconds are a scripted, audio-independent choreography of accelerating impacts building into a drop. Always identical, always hits.
-- **Live VJ controls** — switch scenes and toggle effects on the fly from the keyboard.
+- **A synthesized kick.** Dual-stage pitch envelope, tonal knock, noise click and beater, split-band drive at 2x oversampling (clean sub under 85 Hz, two saturation stages above it), a phase-locked sub-octave and a kick-ducked rumble comb network. It runs in an AudioWorklet, on the audio thread, so a busy page or a slow phone cannot starve it.
+- **A journey that does not get boring.** A 56-bar arc (intro, groove, build, drop, break) whose build, drop and break variants, key, phrase fills and peaks rotate from cycle to cycle. The arrangement repeats every 120 cycles, about 2 h 38 min at 170 BPM. Nothing is random: a session is reproducible from the first hit.
+- **The spiral.** One cycle in seven, the end of the build is thrown into a freetekno spiral: two beats through a jet flanger into a dotted-16th dub delay chopped on the 16ths, in stereo. The SPIRAL button throws one by hand.
+- **Four macros, with a red zone.** THUMP, DRIVE, RUMBLE and FILTER. Past 85% (below 12% for FILTER) each runs beyond its normal range, in sound and picture. The automatic journey enters the red zone only for a short peak, one cycle in five.
+- **A plate that listens.** Chladni nodal lines and sand on a plate, bent by a pressure wave from every kick, around a speaker cone and a polar oscilloscope of the real output. The cone, plate and scope change skin (paper, weave, ribs, chrome) and the morph moves on the kicks.
 
-## 🎛️ Visual engine
+## Controls
 
-Real-time audio analysis (8 logarithmic bands tuned to the kick, spectral-flux onset detection, RMS/centroid envelopes) feeds a chain of GPU passes:
-
-| Feature | Detail |
-|---|---|
-| **Feedback tunnel** | Ping-pong FBO trails, kaleidoscope fold, radial spectrum, interfering moiré grids |
-| **Acid mode** | Real SDF **raymarched** corrugated tunnel with volumetric neon walls |
-| **Laser beams** | Radial beams gated to the click band |
-| **Palette lock** | Hard full-scene recolor snapping every 16 beats (a "drop") |
-| **Datamosh** | Block displacement of the previous frame on kick onset |
-| **Shockwave** | Expanding impact rings (drives the intro and hard hits) |
-| **Intelligent fisheye** | Sharp central focus, twisted radials, zoom pump — auto-engages **only** on sustained-energy drops/builds and the hardest kicks |
-| **Post FX** | Multi-pass bloom, chromatic aberration, RGB strobe, scanlines, film grain, filmic tonemap |
-| **Adaptive quality** | Render-scale auto-adjusts to hold framerate |
-
-## ⌨️ VJ controls
-
-Press **Play**, then drive it live:
-
-| Key | Action |
+| Control | Action |
 |---|---|
 | `Space` | Play / pause |
-| `1` | Feedback tunnel mode |
-| `2` | Acid raymarch mode |
-| `3` | Toggle datamosh |
-| `4` | Toggle lasers |
-| `5` | Toggle RGB strobe |
-| `6` | Toggle intelligent fisheye |
-| `P` | Shift palette now |
-| `0` | Toggle auto palette-lock |
+| `A` | Toggle AUTO (the journey drives the macros; touching a slider takes over) |
+| `S` | Throw the spiral |
+| `Up` / `Down` | Tempo +1 / -1 BPM (with `Shift`: 5), from 120 to 200 |
 
-## 🚀 Getting started
+## Getting started
 
-The app uses **ES modules**, so it must be served over HTTP — opening `index.html` directly from the filesystem (`file://`) will not load the modules.
+The page uses ES modules and an AudioWorklet, so it must be served over HTTP from `localhost` or over HTTPS. Opening `index.html` from the filesystem does not work.
 
 ```sh
 git clone https://github.com/fabriziosalmi/web-kick.git
@@ -54,37 +32,36 @@ python3 -m http.server 8000
 # then open http://localhost:8000
 ```
 
-Any static server works (`npx serve`, `php -S localhost:8000`, a Live Server extension, etc.).
-
 ### Requirements
 
-- A modern browser with **WebGL2** and **Web Audio API** (Chrome, Firefox, Safari 15+, Edge). Without WebGL2 the visuals fall back to Canvas 2D; audio is unaffected.
+A browser with AudioWorklet and WebGL2: current Chrome, Edge, Firefox and Safari. Without WebGL2 the picture falls back to a plain ring that breathes with the kick; the sound is unaffected. On iOS the page asks to play through the ringer switch, as a music app does.
 
-## 🧱 Architecture
+## Performance
 
-Vanilla JS, modular, zero third-party dependencies. See [README-modules.md](README-modules.md) for the full breakdown.
+Measured in Chrome on a MacBook (M4 Pro, 120 Hz display, 1512x805 viewport) against the previous version:
+
+| | before | after |
+|---|---|---|
+| Render passes per frame | 5 | 1 |
+| Fragments per frame | 6.33 M | 2.74 M at full scale (2268x1208: the CSS size times a DPR capped at 1.5) |
+| Frame rate | 120 fps, also on the idle start screen | 60 fps while playing, 30 fps idle |
+| Audio DSP cost (Node, offline, 48 kHz) | | about 1% of real time |
+
+The render scale steps down when frames run late and back up after a quiet stretch.
+
+## Architecture
+
+Vanilla JS, no third-party dependencies. See [README-modules.md](README-modules.md).
 
 ```
-index.html            # markup + canvas layers + overlay UI
-styles.css            # HUD, start screen, VJ readout
-app.js                # orchestrator: wires audio ↔ renderer, VJ keys, intro
+index.html                # markup, start screen, deck
+styles.css                # layout and type
+app.js                    # wires audio, picture and controls; the audio clock drives the frame
 modules/
-  audioEngine.js      # Web Audio context, source, dual analysers
-  audioEffects.js     # modulated effects chain (filter, distortion, delay, ...)
-  audioAnalysis.js    # bands, onset detection, RMS/centroid envelopes
-  glRenderer.js       # WebGL2 fragment-shader engine (primary)
-  vfxRenderer.js      # Canvas 2D renderer (automatic fallback)
-  uiManager.js        # play/pause, HUD, accessibility
-```
-
-## 🛠️ Development
-
-On `localhost` the app is exposed as `window.madKickApp` for console debugging:
-
-```javascript
-window.madKickApp.usingGL                 // true if the WebGL2 engine is active
-window.madKickApp.vfxRenderer.setMode(1)  // jump to acid mode
-window.madKickApp.vfxRenderer.cyclePalette()
+  kick-worklet.js         # AudioWorklet: kick voice, rumble, spiral, filter, limiter, journey
+  audio.js                # context, worklet node, event queue stamped in the audio clock
+  visuals.js              # one-pass WebGL2 plate renderer
+  ui.js                   # controls and readouts
 ```
 
 ## License
@@ -93,4 +70,4 @@ window.madKickApp.vfxRenderer.cyclePalette()
 
 ---
 
-*Free music for free people* 🏴‍☠️
+Made by Fab, [Space Invaders](https://soundcloud.com/spaceinvaders). Free tekno for free people.
