@@ -57,6 +57,7 @@ export class Ui {
             else if (e.key === 's' || e.key === 'S') h.onSpiral();
             else if (e.key === 'r' || e.key === 'R') h.onRadio();
             else if ((e.key === 'k' || e.key === 'K') && !e.repeat) h.onKick();
+            else if ((e.key === 'c' || e.key === 'C') && !e.repeat) h.onCalm();
             else if (e.key === 'ArrowUp' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? 5 : 1); }
             else if (e.key === 'ArrowDown' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? -5 : -1); }
         });
