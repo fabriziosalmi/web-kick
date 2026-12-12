@@ -52,10 +52,10 @@ export class Ui {
         window.addEventListener('keydown', (e) => {
             if (e.metaKey || e.ctrlKey || e.altKey) return;
             const onControl = e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement;
-            if (e.code === 'Space' && !onControl) { e.preventDefault(); h.onToggle(); }
-            else if (e.key === 'a' || e.key === 'A') h.onAuto();
-            else if (e.key === 's' || e.key === 'S') h.onSpiral();
-            else if (e.key === 'r' || e.key === 'R') h.onRadio();
+            if (e.code === 'Space' && !onControl && !e.repeat) { e.preventDefault(); h.onToggle(); }
+            else if ((e.key === 'a' || e.key === 'A') && !e.repeat) h.onAuto();
+            else if ((e.key === 's' || e.key === 'S') && !e.repeat) h.onSpiral();
+            else if ((e.key === 'r' || e.key === 'R') && !e.repeat) h.onRadio();
             else if ((e.key === 'k' || e.key === 'K') && !e.repeat) h.onKick();
             else if (e.key === 'ArrowUp' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? 5 : 1); }
             else if (e.key === 'ArrowDown' && !onControl) { e.preventDefault(); h.onBpm(e.shiftKey ? -5 : -1); }
