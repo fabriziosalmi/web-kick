@@ -26,6 +26,7 @@ export class Ui {
         this.readouts = {};
         this.dragging = new Set();
         this.shown = {};
+        this.valuetext = {};
 
         for (const k of MACROS) {
             const input = $(k);
@@ -102,6 +103,13 @@ export class Ui {
 
     /** Show macro values; a slider under the finger is left alone. */
     setMacros(m, tune) {
+        const hz = tune ?? voiceParams(m, 0).tune;
+        const text = {
+            thump: hz.toFixed(0) + ' Hz',
+            drive: String(Math.round(m.drive * 100)),
+            rumble: String(Math.round(m.rumble * 100)),
+            filter: formatHz(80 * Math.pow(2, m.filter * 7.9)),
+        };
         for (const k of MACROS) {
             const v = m[k];
             const input = this.sliders[k];
@@ -113,11 +121,15 @@ export class Ui {
                 this.shown['hot' + k] = hot;
                 input.parentElement.classList.toggle('hot', hot);
             }
+            const vt = text[k];
+            if (this.valuetext[k] !== vt) {
+                this.valuetext[k] = vt;
+                input.setAttribute('aria-valuetext', vt);
+            }
         }
-        const hz = tune ?? voiceParams(m, 0).tune;
-        this._text('thumpV', this.readouts.thump, hz.toFixed(0) + ' Hz');
-        this._text('driveV', this.readouts.drive, String(Math.round(m.drive * 100)));
-        this._text('rumbleV', this.readouts.rumble, String(Math.round(m.rumble * 100)));
-        this._text('filterV', this.readouts.filter, formatHz(80 * Math.pow(2, m.filter * 7.9)));
+        this._text('thumpV', this.readouts.thump, text.thump);
+        this._text('driveV', this.readouts.drive, text.drive);
+        this._text('rumbleV', this.readouts.rumble, text.rumble);
+        this._text('filterV', this.readouts.filter, text.filter);
     }
 }
