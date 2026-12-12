@@ -32,11 +32,17 @@ Key files:
 
 1. Branch off `main`.
 2. Keep it dependency-free and buildless — it must stay a static page.
-3. There's no test suite; CI runs `node --check` on the JS. Please make sure
+3. There's no test suite for the app; CI runs `node --check` on the JS. Please make sure
    your sources parse and the page runs (serve it and press Start). The DSP
    can be rendered offline in Node, see README-modules.md.
 4. Match the surrounding code style (no framework, small modules, no globals).
 5. Open a PR against `main` with a clear description of the change.
+
+## Releases (maintainers)
+
+Set the version in the `version` meta tag of `index.html`, write the
+`CHANGELOG.md` section, then run `node scripts/sync-citation.mjs` before the tag:
+it moves `CITATION.cff` to that version and day. CI fails when it was not run.
 
 ## Reporting bugs / ideas
 
