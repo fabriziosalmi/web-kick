@@ -25,7 +25,7 @@ A 170 BPM tekno kick, synthesized live in your browser and drawn as a vibrating 
 | `S` | Throw the spiral |
 | `K` | Play a kick by hand |
 | Plate | Tap: a kick from that point. Drag: FILTER and DRIVE. Second finger: the spiral |
-| CALM | No inverted frames, no shake, softer kick flashes (remembered per browser) |
+| `C` | Toggle CALM: no inverted frames, no shake, softer kick flashes (remembered per browser) |
 | `Up` / `Down` | Tempo +1 / -1 BPM (with `Shift`: 5), from 120 to 200 |
 
 ## Photosensitivity
